@@ -1,0 +1,124 @@
+// Settings Sidebar
+"settings.sidebar.general" = "General";
+"settings.sidebar.gallery" = "Gallery";
+"settings.sidebar.displays" = "Displays";
+"settings.sidebar.advanced" = "Advanced";
+"settings.sidebar.about" = "About";
+
+// General
+"general.appearance.header" = "Appearance";
+"general.launch_at_login.title" = "Launch at login";
+"general.launch_at_login.subtitle" = "Start SpotView when you log in";
+"general.language.title" = "Language";
+"general.language.english" = "English";
+"general.language.chinese" = "简体中文";
+"general.language.system" = "Follow System";
+"general.language.restart_hint" = "Language change will take effect after restarting SpotView.";
+"general.color_scheme.title" = "Color Scheme";
+"general.color_scheme.light" = "Light";
+"general.color_scheme.dark" = "Dark";
+"general.color_scheme.system" = "System";
+"general.sync_interval.title" = "Sync Interval";
+"general.cache.title" = "Cache";
+"general.cache.location" = "Cache Location";
+"general.cache.choose" = "Choose…";
+"general.cache.reset_default" = "Reset";
+"general.cache.show_in_finder" = "Show in Finder";
+"general.cache.current_size" = "Current Size";
+"general.cache.calculating" = "Calculating...";
+"general.cache.clear" = "Clear Cache";
+"general.cache.clear_confirm_title" = "Clear all thumbnail cache?";
+"general.cache.clear_confirm_message" = "Thumbnails will be regenerated as needed.";
+
+// Gallery
+"gallery.tab.sources" = "Image Sources";
+"gallery.tab.collections" = "Collections";
+"gallery.sources.add" = "+ Add Folder";
+"gallery.sources.as_collection" = "As Collection";
+"gallery.sources.scanning" = "Scanning…";
+"gallery.collections.create" = "+ Create";
+"gallery.collections.create_title" = "Create Manual Collection";
+"gallery.collections.name_placeholder" = "Collection name";
+"gallery.collections.create_action" = "Create";
+"gallery.collections.from_sources" = "· from %d sources";
+"gallery.collections.preference" = "Preference";
+"gallery.others" = "Others";
+"gallery.blocked.title" = "Blocked Images";
+"gallery.blocked.restore" = "Restore";
+"gallery.blocked.empty" = "No blocked images";
+
+// Displays
+"displays.section.settings" = "Display Settings";
+"displays.empty" = "No displays available.";
+"displays.auto_rotate" = "Auto Rotate";
+"displays.change_picture" = "Change picture";
+"displays.randomly" = "Randomly";
+"displays.change_interval.title" = "Change Interval";
+"displays.interval.5seconds" = "Every 5 Seconds";
+"displays.interval.1minute" = "Every Minute";
+"displays.interval.5minutes" = "Every 5 Minutes";
+"displays.interval.15minutes" = "Every 15 Minutes";
+"displays.interval.30minutes" = "Every 30 Minutes";
+"displays.interval.1hour" = "Every Hour";
+"displays.interval.1day" = "Every Day";
+
+// Advanced
+"advanced.scheduling_weight.title" = "Scheduling Weight";
+"advanced.scheduling_weight.hint" = "Adjust how often wallpapers are picked from collections versus individual image ratings.";
+"advanced.collection_preference" = "Collection";
+"advanced.image_rating" = "Image";
+"advanced.decay.header" = "Decay";
+"advanced.decay.title" = "Recent use decay time";
+"advanced.decay.hint" = "Recently displayed wallpapers will have lower priority during this period.";
+"advanced.restore_defaults" = "Restore Defaults";
+"advanced.restore_defaults.confirm_title" = "Reset to defaults?";
+"advanced.restore_defaults.confirm_message" = "Weights will be 70%%/30%%, decay time 24 hours.";
+
+// About
+"about.tagline" = "Smart wallpaper management for macOS.";
+
+// Image Manager
+"image_manager.title" = "Image Manager";
+"image_manager.collections" = "Collections";
+"image_manager.sources" = "Image Sources";
+"image_manager.image_count" = "%d images";
+"image_manager.mode.list" = "List";
+"image_manager.mode.grid" = "Grid";
+"image_manager.mode.gallery" = "Gallery";
+"image_manager.empty.no_sources" = "Please add an image source in Settings first.";
+"image_manager.empty.select_source" = "Select an image source from the right panel.";
+"image_manager.empty.no_images" = "No images found or still scanning.";
+"image_manager.drop_to_remove" = "Drop to remove from collection";
+
+// Panel
+"panel.block.alert_title" = "Block this wallpaper?";
+"panel.block.alert_message" = "This wallpaper will no longer appear. You can restore it from Gallery > Blocked Images.";
+"panel.block.confirm" = "Block";
+"panel.block.cancel" = "Cancel";
+"panel.label.path" = "Path";
+"panel.label.resolution" = "Resolution";
+"panel.label.file_size" = "File Size";
+"panel.label.captured_date" = "Captured";
+"panel.label.location" = "Location";
+"panel.tooltip.open_in_maps" = "Open in Maps";
+"panel.status.scheduling" = "Scheduling";
+"panel.status.idle" = "Paused";
+"panel.tooltip.refresh" = "Next Wallpaper";
+"panel.tooltip.like" = "Like";
+"panel.tooltip.dislike" = "Dislike";
+"panel.tooltip.block" = "Block";
+"panel.tooltip.previous_display" = "Previous Display";
+"panel.tooltip.next_display" = "Next Display";
+"panel.tooltip.settings" = "Settings";
+"panel.tooltip.quit" = "Quit SpotView";
+"panel.tooltip.copy_path" = "Click to copy path";
+"panel.all_blocked.title" = "No available wallpapers";
+"panel.all_blocked.message" = "Please add an image source in Gallery or restore blocked images.";
+
+// Common
+"common.done" = "Done";
+"common.delete" = "Delete";
+"common.cancel" = "Cancel";
+"common.rename" = "Rename";
+"common.show_in_finder" = "Show in Finder";
+"common.refresh" = "Manual Refresh";

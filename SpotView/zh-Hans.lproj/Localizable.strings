@@ -1,0 +1,124 @@
+// Settings Sidebar
+"settings.sidebar.general" = "通用";
+"settings.sidebar.gallery" = "图库";
+"settings.sidebar.displays" = "显示器";
+"settings.sidebar.advanced" = "高级";
+"settings.sidebar.about" = "关于";
+
+// General
+"general.appearance.header" = "外观";
+"general.launch_at_login.title" = "开机启动";
+"general.launch_at_login.subtitle" = "登录时自动启动 SpotView";
+"general.language.title" = "语言";
+"general.language.english" = "English";
+"general.language.chinese" = "简体中文";
+"general.language.system" = "跟随系统";
+"general.language.restart_hint" = "语言更改将在重启 SpotView 后生效。";
+"general.color_scheme.title" = "外观";
+"general.color_scheme.light" = "浅色";
+"general.color_scheme.dark" = "深色";
+"general.color_scheme.system" = "跟随系统";
+"general.sync_interval.title" = "同步间隔";
+"general.cache.title" = "缓存";
+"general.cache.location" = "缓存位置";
+"general.cache.choose" = "更改…";
+"general.cache.reset_default" = "恢复默认";
+"general.cache.show_in_finder" = "在 Finder 中显示";
+"general.cache.current_size" = "当前大小";
+"general.cache.calculating" = "计算中...";
+"general.cache.clear" = "清除缓存";
+"general.cache.clear_confirm_title" = "清除所有缩略图缓存？";
+"general.cache.clear_confirm_message" = "缩略图将在需要时自动重新生成。";
+
+// Gallery
+"gallery.tab.sources" = "图片源";
+"gallery.tab.collections" = "集合";
+"gallery.sources.add" = "+ 添加本地文件夹";
+"gallery.sources.as_collection" = "加入集合";
+"gallery.sources.scanning" = "扫描中…";
+"gallery.collections.create" = "+ 创建";
+"gallery.collections.create_title" = "创建手动集合";
+"gallery.collections.name_placeholder" = "集合名称";
+"gallery.collections.create_action" = "创建";
+"gallery.collections.from_sources" = "· 来自 %d 个图片源";
+"gallery.collections.preference" = "偏好";
+"gallery.others" = "其他";
+"gallery.blocked.title" = "屏蔽的图片";
+"gallery.blocked.restore" = "恢复";
+"gallery.blocked.empty" = "没有被屏蔽的图片";
+
+// Displays
+"displays.section.settings" = "显示器设置";
+"displays.empty" = "未检测到可用显示器。";
+"displays.auto_rotate" = "自动轮换";
+"displays.change_picture" = "更换壁纸";
+"displays.randomly" = "随机";
+"displays.change_interval.title" = "切换间隔";
+"displays.interval.5seconds" = "每5秒";
+"displays.interval.1minute" = "每分钟";
+"displays.interval.5minutes" = "每5分钟";
+"displays.interval.15minutes" = "每15分钟";
+"displays.interval.30minutes" = "每30分钟";
+"displays.interval.1hour" = "每小时";
+"displays.interval.1day" = "每天";
+
+// Advanced
+"advanced.scheduling_weight.title" = "调度权重";
+"advanced.scheduling_weight.hint" = "调整集合偏好度与单张图片评分在壁纸调度中的权重占比。";
+"advanced.collection_preference" = "集合偏好";
+"advanced.image_rating" = "图片评分";
+"advanced.decay.header" = "衰减";
+"advanced.decay.title" = "最近使用衰减时间";
+"advanced.decay.hint" = "在此时间段内刚刚展示过的壁纸优先级会降低。";
+"advanced.restore_defaults" = "恢复默认设置";
+"advanced.restore_defaults.confirm_title" = "恢复默认设置？";
+"advanced.restore_defaults.confirm_message" = "权重将恢复为 70%%/30%%，衰减时间恢复为 24 小时。";
+
+// About
+"about.tagline" = "专注简洁优雅的 macOS 桌面壁纸管理工具。";
+
+// Image Manager
+"image_manager.title" = "图片管理器";
+"image_manager.collections" = "集合";
+"image_manager.sources" = "图片源";
+"image_manager.image_count" = "%d 张图片";
+"image_manager.mode.list" = "列表";
+"image_manager.mode.grid" = "缩略图";
+"image_manager.mode.gallery" = "Gallery";
+"image_manager.empty.no_sources" = "请先在设置中添加图片源";
+"image_manager.empty.select_source" = "请在右侧选择图片源";
+"image_manager.empty.no_images" = "暂无图片或正在扫描中";
+"image_manager.drop_to_remove" = "松开以移出集合";
+
+// Panel
+"panel.block.alert_title" = "屏蔽这张图片？";
+"panel.block.alert_message" = "屏蔽后它将不再作为壁纸显示，你可以在 Gallery 页面的 Blocked Images 中恢复它。";
+"panel.block.confirm" = "确认屏蔽";
+"panel.block.cancel" = "取消";
+"panel.label.path" = "路径";
+"panel.label.resolution" = "分辨率";
+"panel.label.file_size" = "大小";
+"panel.label.captured_date" = "拍摄时间";
+"panel.label.location" = "位置";
+"panel.tooltip.open_in_maps" = "在地图中打开";
+"panel.status.scheduling" = "调度中";
+"panel.status.idle" = "已暂停";
+"panel.tooltip.refresh" = "切换下一张壁纸";
+"panel.tooltip.like" = "喜欢";
+"panel.tooltip.dislike" = "不喜欢";
+"panel.tooltip.block" = "屏蔽";
+"panel.tooltip.previous_display" = "上一个显示器";
+"panel.tooltip.next_display" = "下一个显示器";
+"panel.tooltip.settings" = "设置";
+"panel.tooltip.quit" = "退出 SpotView";
+"panel.tooltip.copy_path" = "点击复制路径";
+"panel.all_blocked.title" = "没有可用壁纸";
+"panel.all_blocked.message" = "请在 Gallery 中添加图片源，或恢复被屏蔽的图片。";
+
+// Common
+"common.done" = "完成";
+"common.delete" = "删除";
+"common.cancel" = "取消";
+"common.rename" = "重命名";
+"common.show_in_finder" = "在 Finder 中显示";
+"common.refresh" = "手动刷新";
