@@ -19,7 +19,7 @@ enum ThumbnailSize: String {
     }
 }
 
-class ThumbnailService {
+class ThumbnailService: @unchecked Sendable {
     static var shared: ThumbnailService!
     static let customCacheDirectoryKey = "customCacheDirectory"
 
