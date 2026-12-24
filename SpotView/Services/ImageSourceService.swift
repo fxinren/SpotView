@@ -52,6 +52,17 @@ class ImageSourceService {
     }
 
     private func fullScan(sourceObjectID: NSManagedObjectID) async {
+        await MainActor.run {
+            let mainContext = self.persistenceController.mainContext
+            if let mainSource = try? mainContext.existingObject(with: sourceObjectID) as? ImageSource {
+                NotificationCenter.default.post(
+                    name: .imageSourceScanStarted,
+                    object: nil,
+                    userInfo: ["imageSource": mainSource]
+                )
+            }
+        }
+
         let backgroundContext = persistenceController.newBackgroundContext()
 
         backgroundContext.performAndWait {
@@ -110,26 +121,48 @@ class ImageSourceService {
                 try? backgroundContext.save()
             }
 
+            // Also re-queue any existing images that are missing thumbnails in the current cache directory
+            let fm = FileManager.default
+            var missingThumbnailIDs = [NSManagedObjectID]()
+            for image in existingImages {
+                if toDelete.contains(image.url ?? URL(fileURLWithPath: "")) { continue }
+                let mediumURL = ThumbnailService.shared.thumbnailPath(for: image, size: .medium)
+                let thumbURL = ThumbnailService.shared.thumbnailPath(for: image, size: .thumbnail)
+                if image.needsThumbnailGeneration
+                    || !fm.fileExists(atPath: mediumURL.path)
+                    || !fm.fileExists(atPath: thumbURL.path) {
+                    missingThumbnailIDs.append(image.objectID)
+                }
+            }
+
             let addedObjectIDs = newlyAddedImages.map { $0.objectID }
+            let allThumbnailObjectIDs = addedObjectIDs + missingThumbnailIDs
 
             Task {
                 await MainActor.run {
                     let mainContext = self.persistenceController.mainContext
 
-                    // 6. Post .imageSourceScanCompleted on main thread
+                    let mainImages = allThumbnailObjectIDs.compactMap { try? mainContext.existingObject(with: $0) as? WallpaperImage }
+
+                    // 6. Post .imageSourceScanCompleted on main thread (including thumbnail queue count)
                     if let mainSource = try? mainContext.existingObject(with: sourceObjectID) as? ImageSource {
                         NotificationCenter.default.post(
                             name: .imageSourceScanCompleted,
                             object: nil,
-                            userInfo: ["imageSource": mainSource]
+                            userInfo: [
+                                "imageSource": mainSource,
+                                "addedCount": toAdd.count,
+                                "removedCount": toDelete.count,
+                                "thumbnailCount": mainImages.count
+                            ]
                         )
                     }
 
-                    let mainImages = addedObjectIDs.compactMap { try? mainContext.existingObject(with: $0) as? WallpaperImage }
-
                     // 7. Trigger ThumbnailService.generateThumbnails
-                    Task {
-                        await ThumbnailService.shared.generateThumbnails(for: mainImages)
+                    if !mainImages.isEmpty {
+                        Task {
+                            await ThumbnailService.shared.generateThumbnails(for: mainImages, sourceObjectID: sourceObjectID)
+                        }
                     }
                 }
             }

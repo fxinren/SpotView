@@ -36,6 +36,8 @@
 "gallery.sources.add" = "+ Add Folder";
 "gallery.sources.as_collection" = "As Collection";
 "gallery.sources.scanning" = "Scanning…";
+"gallery.sources.thumbnails_progress" = "Updated · Thumbnails %d/%d";
+"gallery.sources.updated" = "Updated";
 "gallery.collections.create" = "+ Create";
 "gallery.collections.create_title" = "Create Manual Collection";
 "gallery.collections.name_placeholder" = "Collection name";

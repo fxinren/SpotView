@@ -59,14 +59,9 @@ struct ImageSourceListView: View {
                                 }
                             }
                             Button(L("common.refresh")) {
-                                Task {
-                                    await ImageSourceService.shared.fullScan(source: source)
-                                }
+                                viewModel.refreshImageSource(source)
                             }
-                            Divider()
-                            Button(L("common.delete")) {
-                                viewModel.deleteImageSource(source)
-                            }
+                            .disabled(viewModel.isScanning(source))
                         }
                 }
             }
@@ -155,12 +150,8 @@ struct ImageSourceRow: View {
                 .truncationMode(.middle)
 
             HStack {
-                let count = source.images?.count ?? 0
-                Text(count > 0
-                    ? String(format: L("image_manager.image_count"), count)
-                    : L("gallery.sources.scanning"))
-                    .font(.caption)
-                    .foregroundColor(.secondary)
+                scanStatusView
+                    .animation(.easeInOut(duration: 0.18), value: viewModel.scanState(for: source))
 
                 Spacer()
 
@@ -180,5 +171,55 @@ struct ImageSourceRow: View {
         .onHover { hovering in
             isHovered = hovering
         }
+    }
+
+    @ViewBuilder
+    private var scanStatusView: some View {
+        switch viewModel.scanState(for: source) {
+        case .scanning:
+            HStack(spacing: 5) {
+                ProgressView()
+                    .controlSize(.mini)
+                Text(L("gallery.sources.scanning"))
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+            .transition(.opacity)
+        case .generatingThumbnails(let done, let total, _, _):
+            HStack(spacing: 5) {
+                ProgressView()
+                    .controlSize(.mini)
+                Text(String(format: L("gallery.sources.thumbnails_progress"), done, total))
+                    .font(.caption.monospacedDigit())
+                    .foregroundColor(.secondary)
+            }
+            .transition(.opacity)
+        case .completed(let added, let removed):
+            HStack(spacing: 4) {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 11))
+                    .foregroundColor(Color(nsColor: .systemGreen))
+                Text(completedText(added: added, removed: removed))
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+            .transition(.opacity)
+        case .idle:
+            let count = source.images?.count ?? 0
+            Text(count > 0
+                ? String(format: L("image_manager.image_count"), count)
+                : L("gallery.sources.scanning"))
+                .font(.caption)
+                .foregroundColor(.secondary)
+                .transition(.opacity)
+        }
+    }
+
+    private func completedText(added: Int, removed: Int) -> String {
+        var parts: [String] = []
+        if added > 0 { parts.append("+\(added)") }
+        if removed > 0 { parts.append("-\(removed)") }
+        let base = L("gallery.sources.updated")
+        return parts.isEmpty ? base : "\(base) · \(parts.joined(separator: " "))"
     }
 }

@@ -36,6 +36,8 @@
 "gallery.sources.add" = "+ 添加本地文件夹";
 "gallery.sources.as_collection" = "加入集合";
 "gallery.sources.scanning" = "扫描中…";
+"gallery.sources.thumbnails_progress" = "已更新 · 缩略图 %d/%d";
+"gallery.sources.updated" = "已更新";
 "gallery.collections.create" = "+ 创建";
 "gallery.collections.create_title" = "创建手动集合";
 "gallery.collections.name_placeholder" = "集合名称";

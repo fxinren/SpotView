@@ -8,12 +8,22 @@ enum AllSelectState {
     case none
 }
 
+enum SourceScanState: Equatable {
+    case idle
+    case scanning
+    case generatingThumbnails(done: Int, total: Int, added: Int, removed: Int)
+    case completed(added: Int, removed: Int)
+}
+
 @MainActor
 class GalleryViewModel: NSObject, ObservableObject, NSFetchedResultsControllerDelegate {
     @Published var imageSources: [ImageSource] = []
     @Published var collections: [Collection] = []
     @Published var blockedImages: [WallpaperImage] = []
     @Published var allSelectState: AllSelectState = .none
+    @Published var scanStates: [NSManagedObjectID: SourceScanState] = [:]
+
+    private var scanObservers: [NSObjectProtocol] = []
 
     private var sourceController: NSFetchedResultsController<ImageSource>!
     private var collectionController: NSFetchedResultsController<Collection>!
@@ -61,6 +71,107 @@ class GalleryViewModel: NSObject, ObservableObject, NSFetchedResultsControllerDe
         try? blockedController.performFetch()
 
         updateState()
+
+        let startObserver = NotificationCenter.default.addObserver(
+            forName: .imageSourceScanStarted,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            guard let source = notification.userInfo?["imageSource"] as? ImageSource else { return }
+            let id = source.objectID
+            Task { @MainActor [weak self] in
+                self?.scanStates[id] = .scanning
+            }
+        }
+
+        let completeObserver = NotificationCenter.default.addObserver(
+            forName: .imageSourceScanCompleted,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            guard let source = notification.userInfo?["imageSource"] as? ImageSource else { return }
+            let id = source.objectID
+            let added = notification.userInfo?["addedCount"] as? Int ?? 0
+            let removed = notification.userInfo?["removedCount"] as? Int ?? 0
+            let thumbCount = notification.userInfo?["thumbnailCount"] as? Int ?? 0
+
+            Task { @MainActor [weak self] in
+                guard let self = self else { return }
+                if thumbCount > 0 {
+                    self.scanStates[id] = .generatingThumbnails(done: 0, total: thumbCount, added: added, removed: removed)
+                } else {
+                    self.markScanCompleted(sourceID: id, added: added, removed: removed)
+                }
+            }
+        }
+
+        let progressObserver = NotificationCenter.default.addObserver(
+            forName: .thumbnailGenerationProgress,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            guard let id = notification.userInfo?["sourceID"] as? NSManagedObjectID,
+                  let done = notification.userInfo?["done"] as? Int,
+                  let total = notification.userInfo?["total"] as? Int else { return }
+
+            Task { @MainActor [weak self] in
+                guard let self = self else { return }
+                let (added, removed): (Int, Int)
+                if case .generatingThumbnails(_, _, let a, let r) = self.scanStates[id] {
+                    added = a
+                    removed = r
+                } else {
+                    added = 0
+                    removed = 0
+                }
+
+                if done >= total {
+                    self.markScanCompleted(sourceID: id, added: added, removed: removed)
+                } else {
+                    self.scanStates[id] = .generatingThumbnails(done: done, total: total, added: added, removed: removed)
+                }
+            }
+        }
+
+        scanObservers = [startObserver, completeObserver, progressObserver]
+    }
+
+    private func markScanCompleted(sourceID: NSManagedObjectID, added: Int, removed: Int) {
+        let completedState = SourceScanState.completed(added: added, removed: removed)
+        scanStates[sourceID] = completedState
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            if self?.scanStates[sourceID] == completedState {
+                self?.scanStates[sourceID] = .idle
+            }
+        }
+    }
+
+    deinit {
+        for observer in scanObservers {
+            NotificationCenter.default.removeObserver(observer)
+        }
+    }
+
+    func scanState(for source: ImageSource) -> SourceScanState {
+        scanStates[source.objectID] ?? .idle
+    }
+
+    func isScanning(_ source: ImageSource) -> Bool {
+        switch scanState(for: source) {
+        case .scanning, .generatingThumbnails:
+            return true
+        case .idle, .completed:
+            return false
+        }
+    }
+
+    func refreshImageSource(_ source: ImageSource) {
+        guard !isScanning(source) else { return }
+        scanStates[source.objectID] = .scanning
+        Task {
+            await ImageSourceService.shared.fullScan(source: source)
+        }
     }
 
     nonisolated func controllerDidChangeContent(_ controller: NSFetchedResultsController<NSFetchRequestResult>) {

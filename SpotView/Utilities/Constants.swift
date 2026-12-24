@@ -56,7 +56,7 @@ struct Constants {
     static let imageManagerRightColumnWidth: CGFloat = 160
 
     // Supported image file extensions (hardcoded, not exposed in UI)
-    static let supportedImageExtensions = ["jpg", "jpeg", "png", "heic", "gif", "tiff", "bmp"]
+    static let supportedImageExtensions = ["jpg", "jpeg", "png", "heic", "gif", "tiff", "bmp", "webp"]
 
     // Collection color pool (12 colors, assigned in rotation)
     static let collectionColors = ["red", "orange", "yellow", "green", "mint", "teal",

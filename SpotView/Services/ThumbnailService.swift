@@ -83,31 +83,80 @@ class ThumbnailService {
             }
         }
 
-        // Use objectID for thread-safe core data access
         let objectID = image.objectID
 
         let operation = BlockOperation { [weak self] in
             guard let self = self else { return }
-            self.generateThumbnail(forObjectID: objectID, fileURL: url, imageID: id, size: .medium)
-            self.generateThumbnail(forObjectID: objectID, fileURL: url, imageID: id, size: .thumbnail)
-            self.updateImageState(objectID: objectID, imageID: id)
+            autoreleasepool {
+                self.generateBothThumbnails(fileURL: url, imageID: id)
+                self.updateImageState(objectID: objectID, imageID: id)
+            }
         }
         operation.name = id.uuidString
         highPriorityQueue.addOperation(operation)
     }
 
-    func generateThumbnails(for images: [WallpaperImage]) async {
+    private final class ProgressCounter: @unchecked Sendable {
+        private let lock = NSLock()
+        private var count = 0
+
+        func increment() -> Int {
+            lock.lock()
+            defer { lock.unlock() }
+            count += 1
+            return count
+        }
+    }
+
+    func generateThumbnails(for images: [WallpaperImage], sourceObjectID: NSManagedObjectID? = nil) async {
+        try? FileManager.default.createDirectory(at: cacheDirectory, withIntermediateDirectories: true)
+
+        let total = images.count
+        guard total > 0 else { return }
+
+        let counter = ProgressCounter()
+
         for image in images {
-            guard let id = image.id, let url = image.url else { continue }
+            guard let id = image.id, let url = image.url else {
+                if let sourceObjectID = sourceObjectID {
+                    let current = counter.increment()
+                    if current == total {
+                        DispatchQueue.main.async {
+                            NotificationCenter.default.post(
+                                name: .thumbnailGenerationProgress,
+                                object: nil,
+                                userInfo: ["sourceID": sourceObjectID, "done": current, "total": total]
+                            )
+                        }
+                    }
+                }
+                continue
+            }
             let objectID = image.objectID
 
             let operation = BlockOperation { [weak self] in
                 guard let self = self else { return }
-                // Avoid redundant generation or duplicate tasks if possible,
-                // but per spec simply add to queue and generate both sizes
-                self.generateThumbnail(forObjectID: objectID, fileURL: url, imageID: id, size: .medium)
-                self.generateThumbnail(forObjectID: objectID, fileURL: url, imageID: id, size: .thumbnail)
-                self.updateImageState(objectID: objectID, imageID: id)
+                let startTime = CFAbsoluteTimeGetCurrent()
+                autoreleasepool {
+                    self.generateBothThumbnails(fileURL: url, imageID: id)
+                    self.updateImageState(objectID: objectID, imageID: id)
+                }
+
+                if let sourceObjectID = sourceObjectID {
+                    let current = counter.increment()
+                    DispatchQueue.main.async {
+                        NotificationCenter.default.post(
+                            name: .thumbnailGenerationProgress,
+                            object: nil,
+                            userInfo: ["sourceID": sourceObjectID, "done": current, "total": total]
+                        )
+                    }
+                }
+
+                // Adaptive duty-cycle throttle to keep background CPU usage well under 10%
+                let elapsed = CFAbsoluteTimeGetCurrent() - startTime
+                let sleepDuration = min(max(0.08, elapsed * 9.0), 1.5)
+                Thread.sleep(forTimeInterval: sleepDuration)
             }
             operation.name = id.uuidString
             lowPriorityQueue.addOperation(operation)
@@ -122,33 +171,67 @@ class ThumbnailService {
         try? FileManager.default.removeItem(at: thumbnailURL)
     }
 
-    private func generateThumbnail(forObjectID objectID: NSManagedObjectID, fileURL: URL, imageID: UUID, size: ThumbnailSize) {
-        let targetDimensions = size.dimensions
-        let maxPixelSize = max(targetDimensions.width, targetDimensions.height)
+    /// Decodes the source image once to produce both medium and thumbnail JPEGs, cutting CPU & I/O in half.
+    private func generateBothThumbnails(fileURL: URL, imageID: UUID) {
+        let mediumMax = max(ThumbnailSize.medium.dimensions.width, ThumbnailSize.medium.dimensions.height)
+        let thumbMax = max(ThumbnailSize.thumbnail.dimensions.width, ThumbnailSize.thumbnail.dimensions.height)
 
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageIfAbsent: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceShouldCacheImmediately: true,
-            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize
+            kCGImageSourceShouldCacheImmediately: false,
+            kCGImageSourceThumbnailMaxPixelSize: mediumMax
         ]
 
         guard let imageSource = CGImageSourceCreateWithURL(fileURL as CFURL, nil),
-              let cgImage = CGImageSourceCreateThumbnailAtIndex(imageSource, 0, options as CFDictionary) else {
+              let mediumImage = CGImageSourceCreateThumbnailAtIndex(imageSource, 0, options as CFDictionary) else {
             return
         }
 
-        let destURL = getCachePath(for: imageID, size: size)
-        try? FileManager.default.createDirectory(at: cacheDirectory, withIntermediateDirectories: true)
+        writeJPEG(mediumImage, to: getCachePath(for: imageID, size: .medium))
+
+        if let smallImage = downscale(mediumImage, maxPixelSize: thumbMax) {
+            writeJPEG(smallImage, to: getCachePath(for: imageID, size: .thumbnail))
+        } else {
+            writeJPEG(mediumImage, to: getCachePath(for: imageID, size: .thumbnail))
+        }
+    }
+
+    private func downscale(_ image: CGImage, maxPixelSize: CGFloat) -> CGImage? {
+        let srcW = CGFloat(image.width)
+        let srcH = CGFloat(image.height)
+        guard srcW > 0, srcH > 0 else { return nil }
+
+        let scale = min(1.0, maxPixelSize / max(srcW, srcH))
+        let dstW = max(1, Int((srcW * scale).rounded()))
+        let dstH = max(1, Int((srcH * scale).rounded()))
+
+        guard let colorSpace = image.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB),
+              let ctx = CGContext(
+                data: nil,
+                width: dstW,
+                height: dstH,
+                bitsPerComponent: 8,
+                bytesPerRow: 0,
+                space: colorSpace,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+              ) else {
+            return nil
+        }
+
+        ctx.interpolationQuality = .medium
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: dstW, height: dstH))
+        return ctx.makeImage()
+    }
+
+    private func writeJPEG(_ image: CGImage, to destURL: URL) {
         guard let destination = CGImageDestinationCreateWithURL(destURL as CFURL, UTType.jpeg.identifier as CFString, 1, nil) else {
             return
         }
-
         let destOptions: [CFString: Any] = [
-            kCGImageDestinationLossyCompressionQuality: 0.8
+            kCGImageDestinationLossyCompressionQuality: 0.78
         ]
-
-        CGImageDestinationAddImage(destination, cgImage, destOptions as CFDictionary)
+        CGImageDestinationAddImage(destination, image, destOptions as CFDictionary)
         CGImageDestinationFinalize(destination)
     }
 

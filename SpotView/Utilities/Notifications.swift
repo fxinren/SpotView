@@ -11,10 +11,20 @@ extension Notification.Name {
     /// Must be posted on the main thread
     static let allImagesBlocked = Notification.Name("allImagesBlocked")
 
-    /// Posted when an image source finishes scanning (initial or manual refresh)
+    /// Posted when an image source begins scanning (initial or manual refresh)
     /// userInfo: ["imageSource": ImageSource]
     /// Must be posted on the main thread
+    static let imageSourceScanStarted = Notification.Name("imageSourceScanStarted")
+
+    /// Posted when an image source finishes scanning (initial or manual refresh)
+    /// userInfo: ["imageSource": ImageSource, "addedCount": Int, "removedCount": Int, "thumbnailCount": Int]
+    /// Must be posted on the main thread
     static let imageSourceScanCompleted = Notification.Name("imageSourceScanCompleted")
+
+    /// Posted as background thumbnail generation progresses for an image source
+    /// userInfo: ["sourceID": NSManagedObjectID, "done": Int, "total": Int]
+    /// Must be posted on the main thread
+    static let thumbnailGenerationProgress = Notification.Name("thumbnailGenerationProgress")
 
     /// Posted when an image source content changes via FSEvents
     /// userInfo: ["imageSource": ImageSource]
