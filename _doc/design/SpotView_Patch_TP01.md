@@ -127,7 +127,7 @@ Create two new files:
 "common.cancel" = "Cancel";
 "common.rename" = "Rename";
 "common.show_in_finder" = "Show in Finder";
-"common.refresh" = "Manual Refresh";
+"common.refresh" = "Refresh";
 ```
 
 **zh-Hans.lproj/Localizable.strings**
@@ -195,7 +195,7 @@ Create two new files:
 "common.cancel" = "取消";
 "common.rename" = "重命名";
 "common.show_in_finder" = "在 Finder 中显示";
-"common.refresh" = "手动刷新";
+"common.refresh" = "刷新";
 ```
 
 // Note: Localizable.strings files should already exist from T03.
