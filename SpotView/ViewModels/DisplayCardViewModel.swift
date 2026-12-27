@@ -278,10 +278,13 @@ class DisplayCardViewModel: ObservableObject, Identifiable {
         let path = ThumbnailService.shared.thumbnailPath(for: image, size: .medium)
         if FileManager.default.fileExists(atPath: path.path) {
             thumbnailImage = NSImage(contentsOf: path)
-        } else if let url = image.url {
-            loadPreviewImage(from: url)
         } else {
             thumbnailImage = nil
+        }
+
+        // Decode a sharper preview from the source image for the larger Panel card
+        if let url = image.url {
+            loadPreviewImage(from: url)
         }
     }
 
