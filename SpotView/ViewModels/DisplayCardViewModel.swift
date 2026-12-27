@@ -174,18 +174,45 @@ class DisplayCardViewModel: ObservableObject, Identifiable {
         }
     }
 
-    private func loadInitialWallpaper() {
-        guard let url = NSWorkspace.shared.desktopImageURL(for: screen) else { return }
-        fallbackURL = url
+    func syncWithSystemWallpaperIfNeeded() {
+        let targetScreen: NSScreen
+        if let myID = WallpaperScheduler.shared?.screenID(for: self.screen),
+           let matched = NSScreen.screens.first(where: { WallpaperScheduler.shared?.screenID(for: $0) == myID }) {
+            targetScreen = matched
+        } else {
+            targetScreen = self.screen
+        }
 
-        if let repo = container?.wallpaperImageRepo, let existing = repo.fetch(by: url) {
+        guard let systemURL = NSWorkspace.shared.desktopImageURL(for: targetScreen) else { return }
+
+        if let currentURL = displayURL?.standardizedFileURL,
+           currentURL == systemURL.standardizedFileURL,
+           thumbnailImage != nil {
+            return
+        }
+
+        fallbackURL = systemURL
+        fallbackResolution = nil
+        fallbackFileSize = 0
+        fallbackCapturedDate = nil
+        fallbackGPSLocation = nil
+        fallbackGPSCoords = nil
+
+        if let repo = container?.wallpaperImageRepo, let existing = repo.fetch(by: systemURL) {
             updateWallpaper(existing)
             return
         }
 
         // Fallback to reading the current system wallpaper directly when not in Core Data
-        loadFallbackMetadataIfNeeded(from: url)
-        loadPreviewImage(from: url)
+        currentWallpaper = nil
+        isLiked = false
+        isDisliked = false
+        loadFallbackMetadataIfNeeded(from: systemURL)
+        loadPreviewImage(from: systemURL)
+    }
+
+    private func loadInitialWallpaper() {
+        syncWithSystemWallpaperIfNeeded()
     }
 
     private func loadFallbackMetadataIfNeeded(from url: URL) {

@@ -198,6 +198,7 @@ struct PanelView: View {
         .animation(.easeInOut(duration: 0.2), value: viewModel.isExpanded)
         .onAppear {
             container.ensureDisplaysLoaded()
+            container.syncWallpapersWithSystem()
         }
         .onChange(of: container.displayCardViewModels.count) { newCount in
             if newCount == 0 {

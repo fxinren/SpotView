@@ -87,6 +87,13 @@ class AppContainer: ObservableObject {
 
     @objc private func handleAppDidFinishLaunching() {
         ensureDisplaysLoaded()
+        syncWallpapersWithSystem()
+    }
+
+    func syncWallpapersWithSystem() {
+        for viewModel in displayCardViewModels {
+            viewModel.syncWithSystemWallpaperIfNeeded()
+        }
     }
 
     func ensureDisplaysLoaded() {
@@ -115,6 +122,19 @@ class AppContainer: ObservableObject {
             name: NSApplication.didChangeScreenParametersNotification,
             object: nil
         )
+
+        // Re-sync with system wallpapers when the active Space changes
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self,
+            selector: #selector(handleActiveSpaceDidChange),
+            name: NSWorkspace.activeSpaceDidChangeNotification,
+            object: nil
+        )
+    }
+
+    @MainActor
+    @objc private func handleActiveSpaceDidChange() {
+        syncWallpapersWithSystem()
     }
 
     @MainActor
@@ -127,6 +147,8 @@ class AppContainer: ObservableObject {
             let id = wallpaperScheduler.screenID(for: screen)
             if let existing = displayCardViewModels.first(where: { wallpaperScheduler.screenID(for: $0.screen) == id }) {
                 // Keep the existing initialized object
+                existing.screen = screen
+                existing.syncWithSystemWallpaperIfNeeded()
                 newModels.append(existing)
             } else {
                 // New display, add a new card
