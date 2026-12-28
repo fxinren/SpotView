@@ -271,35 +271,43 @@ class DisplayCardViewModel: ObservableObject, Identifiable {
 
     private func loadThumbnail() {
         guard let image = currentWallpaper else {
-            thumbnailImage = nil
+            return
+        }
+
+        // Prefer a single swap to the sharp source preview so we never double-transition
+        // (blurry 220px -> sharp 720px) or flash nil/ProgressView.
+        if let url = image.url {
+            let fallbackPath = ThumbnailService.shared.thumbnailPath(for: image, size: .medium)
+            loadPreviewImage(from: url, fallbackThumbnailPath: fallbackPath)
             return
         }
 
         let path = ThumbnailService.shared.thumbnailPath(for: image, size: .medium)
-        if FileManager.default.fileExists(atPath: path.path) {
-            thumbnailImage = NSImage(contentsOf: path)
-        } else {
-            thumbnailImage = nil
-        }
-
-        // Decode a sharper preview from the source image for the larger Panel card
-        if let url = image.url {
-            loadPreviewImage(from: url)
+        if FileManager.default.fileExists(atPath: path.path),
+           let cached = NSImage(contentsOf: path) {
+            thumbnailImage = cached
         }
     }
 
-    private func loadPreviewImage(from url: URL) {
-        Task.detached(priority: .utility) { [weak self] in
+    private func loadPreviewImage(from url: URL, fallbackThumbnailPath: URL? = nil) {
+        Task.detached(priority: .userInitiated) { [weak self] in
             let cgImage: CGImage? = {
-                guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
-                    return nil
+                if let source = CGImageSourceCreateWithURL(url as CFURL, nil) {
+                    let options: [CFString: Any] = [
+                        kCGImageSourceCreateThumbnailFromImageAlways: true,
+                        kCGImageSourceThumbnailMaxPixelSize: 720,
+                        kCGImageSourceCreateThumbnailWithTransform: true
+                    ]
+                    if let decoded = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) {
+                        return decoded
+                    }
                 }
-                let options: [CFString: Any] = [
-                    kCGImageSourceCreateThumbnailFromImageAlways: true,
-                    kCGImageSourceThumbnailMaxPixelSize: 720,
-                    kCGImageSourceCreateThumbnailWithTransform: true
-                ]
-                return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+                if let fallbackPath = fallbackThumbnailPath,
+                   FileManager.default.fileExists(atPath: fallbackPath.path),
+                   let source = CGImageSourceCreateWithURL(fallbackPath as CFURL, nil) {
+                    return CGImageSourceCreateImageAtIndex(source, 0, nil)
+                }
+                return nil
             }()
 
             await MainActor.run { [weak self] in
@@ -307,8 +315,8 @@ class DisplayCardViewModel: ObservableObject, Identifiable {
                 if self.fallbackURL == url || self.currentWallpaper?.url == url {
                     if let cgImage = cgImage {
                         self.thumbnailImage = NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width, height: cgImage.height))
-                    } else {
-                        self.thumbnailImage = NSImage(contentsOf: url)
+                    } else if let direct = NSImage(contentsOf: url) {
+                        self.thumbnailImage = direct
                     }
                 }
             }

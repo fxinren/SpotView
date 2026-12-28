@@ -19,7 +19,7 @@ enum ThumbnailSize: String {
     }
 }
 
-class ThumbnailService: @unchecked Sendable {
+final class ThumbnailService: @unchecked Sendable {
     static var shared: ThumbnailService!
     static let customCacheDirectoryKey = "customCacheDirectory"
 
@@ -28,7 +28,6 @@ class ThumbnailService: @unchecked Sendable {
         return paths[0].appendingPathComponent("SpotView", isDirectory: true)
     }
 
-    private let wallpaperImageRepo: WallpaperImageRepository
     private let highPriorityQueue: OperationQueue
     private let lowPriorityQueue: OperationQueue
 
@@ -44,8 +43,8 @@ class ThumbnailService: @unchecked Sendable {
         cacheBaseDirectory.appendingPathComponent("Thumbnails", isDirectory: true)
     }
 
-    init(wallpaperImageRepo: WallpaperImageRepository) {
-        self.wallpaperImageRepo = wallpaperImageRepo
+    init(wallpaperImageRepo: WallpaperImageRepository? = nil) {
+        _ = wallpaperImageRepo
         highPriorityQueue = OperationQueue()
         highPriorityQueue.maxConcurrentOperationCount = 2
         highPriorityQueue.qualityOfService = .userInitiated
@@ -87,9 +86,10 @@ class ThumbnailService: @unchecked Sendable {
 
         let operation = BlockOperation { [weak self] in
             guard let self = self else { return }
+            let targetDir = self.cacheDirectory
             autoreleasepool {
-                self.generateBothThumbnails(fileURL: url, imageID: id)
-                self.updateImageState(objectID: objectID, imageID: id)
+                self.generateBothThumbnails(fileURL: url, imageID: id, in: targetDir)
+                self.updateImageState(objectID: objectID, imageID: id, in: targetDir)
             }
         }
         operation.name = id.uuidString
@@ -137,9 +137,10 @@ class ThumbnailService: @unchecked Sendable {
             let operation = BlockOperation { [weak self] in
                 guard let self = self else { return }
                 let startTime = CFAbsoluteTimeGetCurrent()
+                let targetDir = self.cacheDirectory
                 autoreleasepool {
-                    self.generateBothThumbnails(fileURL: url, imageID: id)
-                    self.updateImageState(objectID: objectID, imageID: id)
+                    self.generateBothThumbnails(fileURL: url, imageID: id, in: targetDir)
+                    self.updateImageState(objectID: objectID, imageID: id, in: targetDir)
                 }
 
                 if let sourceObjectID = sourceObjectID {
@@ -172,7 +173,7 @@ class ThumbnailService: @unchecked Sendable {
     }
 
     /// Decodes the source image once to produce both medium and thumbnail JPEGs, cutting CPU & I/O in half.
-    private func generateBothThumbnails(fileURL: URL, imageID: UUID) {
+    private func generateBothThumbnails(fileURL: URL, imageID: UUID, in targetDir: URL) {
         let mediumMax = max(ThumbnailSize.medium.dimensions.width, ThumbnailSize.medium.dimensions.height)
         let thumbMax = max(ThumbnailSize.thumbnail.dimensions.width, ThumbnailSize.thumbnail.dimensions.height)
 
@@ -188,12 +189,12 @@ class ThumbnailService: @unchecked Sendable {
             return
         }
 
-        writeJPEG(mediumImage, to: getCachePath(for: imageID, size: .medium))
+        writeJPEG(mediumImage, to: getCachePath(for: imageID, size: .medium, in: targetDir))
 
         if let smallImage = downscale(mediumImage, maxPixelSize: thumbMax) {
-            writeJPEG(smallImage, to: getCachePath(for: imageID, size: .thumbnail))
+            writeJPEG(smallImage, to: getCachePath(for: imageID, size: .thumbnail, in: targetDir))
         } else {
-            writeJPEG(mediumImage, to: getCachePath(for: imageID, size: .thumbnail))
+            writeJPEG(mediumImage, to: getCachePath(for: imageID, size: .thumbnail, in: targetDir))
         }
     }
 
@@ -235,16 +236,16 @@ class ThumbnailService: @unchecked Sendable {
         CGImageDestinationFinalize(destination)
     }
 
-    private func getCachePath(for imageID: UUID, size: ThumbnailSize) -> URL {
+    private func getCachePath(for imageID: UUID, size: ThumbnailSize, in targetDir: URL) -> URL {
         let fileName = "\(imageID.uuidString)_\(size.rawValue).jpg"
-        return cacheDirectory.appendingPathComponent(fileName)
+        return targetDir.appendingPathComponent(fileName)
     }
 
-    private func updateImageState(objectID: NSManagedObjectID, imageID: UUID) {
+    private func updateImageState(objectID: NSManagedObjectID, imageID: UUID, in targetDir: URL) {
         let backgroundContext = PersistenceController.shared.newBackgroundContext()
         backgroundContext.perform {
             if let image = try? backgroundContext.existingObject(with: objectID) as? WallpaperImage {
-                let thumbnailURL = self.getCachePath(for: imageID, size: .medium)
+                let thumbnailURL = self.getCachePath(for: imageID, size: .medium, in: targetDir)
                 image.thumbnailPath = thumbnailURL.path
                 image.needsThumbnailGeneration = false
                 try? backgroundContext.save()

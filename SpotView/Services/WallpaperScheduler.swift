@@ -1,6 +1,8 @@
 import Foundation
 import AppKit
 import CoreData
+import ImageIO
+import QuartzCore
 
 @MainActor
 class WallpaperScheduler: ObservableObject {
@@ -8,6 +10,7 @@ class WallpaperScheduler: ObservableObject {
 
     private var timers: [String: Timer] = [:]
     private var sequentialCursors: [String: Int] = [:]
+    private var transitionWindows: [String: NSWindow] = [:]
     @Published private(set) var nextFireDates: [String: Date] = [:]
 
     private let collectionRepo: CollectionRepository
@@ -279,10 +282,14 @@ class WallpaperScheduler: ObservableObject {
         return max(base, Constants.minimumImageWeight)
     }
 
-    // MARK: - Set Wallpaper
+    // MARK: - Set Wallpaper (with smooth crossfade overlay)
 
     private func setWallpaper(_ image: WallpaperImage, for screen: NSScreen) {
         guard let url = image.url else { return }
+        let id = screenID(for: screen)
+
+        // Create a temporary desktop-layer overlay showing the previous wallpaper
+        let overlayWindow = createCrossfadeOverlay(for: screen, screenID: id)
 
         do {
             let options: [NSWorkspace.DesktopImageOptionKey: Any] = [
@@ -301,8 +308,97 @@ class WallpaperScheduler: ObservableObject {
                 object: nil,
                 userInfo: ["screen": screen, "wallpaperImage": image]
             )
+
+            if let overlayWindow = overlayWindow {
+                fadeOutOverlay(overlayWindow, for: id)
+            }
         } catch {
+            if let overlayWindow = overlayWindow {
+                overlayWindow.orderOut(nil)
+                if transitionWindows[id] === overlayWindow {
+                    transitionWindows.removeValue(forKey: id)
+                }
+            }
             print("Failed to set wallpaper: \(error)")
+        }
+    }
+
+    private func createCrossfadeOverlay(for screen: NSScreen, screenID: String) -> NSWindow? {
+        // Dismiss any in-flight transition on this display before starting a new one
+        if let existing = transitionWindows.removeValue(forKey: screenID) {
+            existing.orderOut(nil)
+        }
+
+        // Eagerly decode the previous wallpaper into a concrete CGImage so the very first frame is never blank
+        guard let oldURL = NSWorkspace.shared.desktopImageURL(for: screen),
+              let oldCGImage = decodeCGImage(from: oldURL, for: screen) else {
+            return nil
+        }
+
+        let window = NSWindow(
+            contentRect: screen.frame,
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false,
+            screen: screen
+        )
+        window.setFrame(screen.frame, display: false)
+        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) - 1)
+        window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+        window.ignoresMouseEvents = true
+        window.isOpaque = true
+        window.backgroundColor = .clear
+        window.hasShadow = false
+        window.isReleasedWhenClosed = false
+
+        let contentView = NSView(frame: NSRect(origin: .zero, size: screen.frame.size))
+        contentView.wantsLayer = true
+        contentView.layer?.contentsScale = screen.backingScaleFactor
+        contentView.layer?.contentsGravity = .resizeAspectFill
+        contentView.layer?.masksToBounds = true
+        contentView.layer?.contents = oldCGImage
+        window.contentView = contentView
+
+        window.alphaValue = 1.0
+        window.display()
+        window.orderFrontRegardless()
+        CATransaction.flush()
+        transitionWindows[screenID] = window
+        return window
+    }
+
+    private func decodeCGImage(from url: URL, for screen: NSScreen) -> CGImage? {
+        let maxPixelSize = max(screen.frame.width, screen.frame.height) * screen.backingScaleFactor
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
+            return nil
+        }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+    }
+
+    private func fadeOutOverlay(_ window: NSWindow, for screenID: String) {
+        // Give WindowServer enough time to decode and paint the new wallpaper beneath the overlay
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) { [weak self] in
+            guard let self = self, self.transitionWindows[screenID] === window else { return }
+
+            window.isOpaque = false
+            NSAnimationContext.runAnimationGroup({ context in
+                context.duration = Constants.wallpaperTransitionDuration
+                context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                window.animator().alphaValue = 0.0
+            }, completionHandler: { [weak self] in
+                Task { @MainActor [weak self] in
+                    window.orderOut(nil)
+                    if self?.transitionWindows[screenID] === window {
+                        self?.transitionWindows.removeValue(forKey: screenID)
+                    }
+                }
+            })
         }
     }
 }

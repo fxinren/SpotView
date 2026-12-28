@@ -1,4 +1,61 @@
 import SwiftUI
+import AppKit
+import QuartzCore
+
+/// Hardware-composited crossfade image view using CoreAnimation CATransition.
+/// Always matches the latest bound NSImage with zero alpha dip and zero state lag.
+private struct CrossfadeImageView: NSViewRepresentable {
+    let image: NSImage?
+
+    func makeNSView(context: Context) -> CrossfadeImageNSView {
+        let view = CrossfadeImageNSView()
+        view.setImage(image, animated: false)
+        return view
+    }
+
+    func updateNSView(_ nsView: CrossfadeImageNSView, context: Context) {
+        nsView.setImage(image, animated: nsView.window != nil && nsView.window?.isVisible == true)
+    }
+}
+
+private final class CrossfadeImageNSView: NSView {
+    private var currentImage: NSImage?
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        layer?.contentsGravity = .resizeAspectFill
+        layer?.masksToBounds = true
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    func setImage(_ image: NSImage?, animated: Bool) {
+        guard currentImage !== image else { return }
+        let hadImage = currentImage != nil
+        currentImage = image
+
+        if animated && hadImage && image != nil {
+            let transition = CATransition()
+            transition.type = .fade
+            transition.duration = Constants.wallpaperTransitionDuration
+            transition.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            layer?.add(transition, forKey: "crossfade")
+        } else {
+            layer?.removeAnimation(forKey: "crossfade")
+        }
+
+        if let image = image,
+           let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+            layer?.contentsScale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2.0
+            layer?.contents = cgImage
+        } else {
+            layer?.contents = image
+        }
+    }
+}
 
 struct ThumbnailAvatarView: View {
     let screen: NSScreen
@@ -41,13 +98,10 @@ struct ThumbnailAvatarView: View {
             Rectangle()
                 .fill(Color.black.opacity(0.18))
 
-            if let image = thumbnailImage {
-                Image(nsImage: image)
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
-                    .frame(width: width, height: height)
-                    .clipped()
-            } else {
+            CrossfadeImageView(image: thumbnailImage)
+                .frame(width: width, height: height)
+
+            if thumbnailImage == nil {
                 ProgressView()
                     .controlSize(.small)
             }

@@ -34,6 +34,9 @@ struct Constants {
     // Default scheduling interval
     static let defaultSchedulingInterval: TimeInterval = 3600
 
+    // Wallpaper crossfade transition duration (seconds)
+    static let wallpaperTransitionDuration: TimeInterval = 0.7
+
     // Batch processing
     static let importBatchSize: Int = 100
     static let imageManagerPageSize: Int = 200
